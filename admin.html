@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jasred Admin - 监控中心</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 30px; }
+        .dashboard { max-width: 900px; margin: 0 auto; }
+        h1 { color: #333; margin-bottom: 30px; }
+        
+        .card { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        h2 { margin-top: 0; color: #444; font-size: 18px; border-bottom: 2px solid #eee; padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        
+        input, textarea { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-family: inherit;}
+        textarea { height: 80px; resize: vertical; }
+        
+        button { padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:hover { background: #218838; }
+        
+        /* 清空按钮样式 */
+        .btn-clear { padding: 6px 12px; background: #dc3545; font-size: 12px; border-radius: 4px; }
+        .btn-clear:hover { background: #c82333; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { background-color: #f8f9fa; color: #666; }
+        
+        .badge { background: #e3f2fd; color: #1976d2; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+        .del-btn { color: #e74c3c; border: none; background: none; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <h1>🛠️ Jasred 后台管理</h1>
+
+        <!-- 创建兑换码 -->
+        <div class="card">
+            <h2>📤 创建新兑换码</h2>
+            <input type="text" id="newCode" placeholder="设置兑换码 (例如: VIP888)">
+            <textarea id="newContent" placeholder="前台验证成功后，要显示的文字内容..."></textarea>
+            <button onclick="addCode()">生成并上架</button>
+        </div>
+
+        <!-- 已创建的列表 -->
+        <div class="card">
+            <h2>🎫 当前有效兑换码</h2>
+            <table>
+                <thead><tr><th>兑换码</th><th>前台显示内容</th><th>操作</th></tr></thead>
+                <tbody id="codeTable"></tbody>
+            </table>
+        </div>
+
+        <!-- 实时监控 -->
+        <div class="card">
+            <h2>
+                <span>📊 实时下载监控</span>
+                <button class="btn-clear" onclick="clearLogs()">清空日志</button>
+            </h2>
+            <table>
+                <thead><tr><th>时间</th><th>访问者 IP</th><th>兑换码</th><th>状态</th></tr></thead>
+                <tbody id="logTable"></tbody>
+            </table>
+            <p id="emptyMsg" style="text-align:center; color:#999; margin-top:15px;">暂无下载记录</p>
+        </div>
+    </div>
+
+    <script>
+        // 初始化默认数据（如果本地没有的话）
+        if (!localStorage.getItem('jasred_db')) {
+            localStorage.setItem('jasred_db', JSON.stringify([
+                { code: "JASRED2026", content: "这是后台设置的欢迎文字！\n\n恭喜您发现了隐藏资源。" }
+            ]));
+        }
+
+        // 添加兑换码
+        function addCode() {
+            const code = document.getElementById('newCode').value.trim().toUpperCase();
+            const content = document.getElementById('newContent').value.trim();
+            
+            if (!code || !content) return alert('请完整填写兑换码和显示内容！');
+            
+            const db = JSON.parse(localStorage.getItem('jasred_db')) || [];
+            if (db.find(i => i.code === code)) return alert('该兑换码已存在！');
+            
+            db.push({ code, content });
+            localStorage.setItem('jasred_db', JSON.stringify(db));
+            
+            document.getElementById('newCode').value = '';
+            document.getElementById('newContent').value = '';
+            renderCodes();
+            alert('✅ 添加成功！前台现在输入 ' + code + ' 即可看到新内容。');
+        }
+
+        // 删除兑换码
+        function deleteCode(index) {
+            if (!confirm('确定删除此兑换码吗？')) return;
+            const db = JSON.parse(localStorage.getItem('jasred_db')) || [];
+            db.splice(index, 1);
+            localStorage.setItem('jasred_db', JSON.stringify(db));
+            renderCodes();
+        }
+
+        // 渲染兑换码表格
+        function renderCodes() {
+            const db = JSON.parse(localStorage.getItem('jasred_db')) || [];
+            const tbody = document.getElementById('codeTable');
+            tbody.innerHTML = db.map((item, idx) => `
+                <tr>
+                    <td><span class="badge">${item.code}</span></td>
+                    <td>${item.content.substring(0, 30)}${item.content.length > 30 ? '...' : ''}</td>
+                    <td><button class="del-btn" onclick="deleteCode(${idx})">删除</button></td>
+                </tr>
+            `).join('');
+        }
+
+        // 渲染监控日志
+        function renderLogs() {
+            const logs = JSON.parse(localStorage.getItem('jasred_logs')) || [];
+            const tbody = document.getElementById('logTable');
+            const emptyMsg = document.getElementById('emptyMsg');
+            
+            if (logs.length === 0) {
+                emptyMsg.style.display = 'block';
+                tbody.innerHTML = '';
+                return;
+            }
+            emptyMsg.style.display = 'none';
+            
+            tbody.innerHTML = logs.map(l => `
+                <tr>
+                    <td>${l.time}</td>
+                    <td>${l.ip}</td>
+                    <td><span class="badge">${l.code}</span></td>
+                    <td style="color: ${l.status === '成功' ? '#2ecc71' : '#e74c3c'}">${l.status}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 新增：清空日志功能
+        function clearLogs() {
+            if (confirm('⚠️ 确定要清空所有下载记录吗？此操作不可恢复！')) {
+                localStorage.removeItem('jasred_logs');
+                renderLogs();
+            }
+        }
+
+        // 初始化加载
+        renderCodes();
+        renderLogs();
+        // 每3秒自动刷新一次监控日志
+        setInterval(renderLogs, 3000);
+    </script>
+</body>
+</html>

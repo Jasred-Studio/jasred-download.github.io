@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jasred Download</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+        .container { background: white; padding: 40px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: center; width: 400px; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        h1 { color: #333; margin-bottom: 10px; }
+        .subtitle { color: #888; margin-bottom: 30px; font-size: 14px; }
+        
+        input { width: 80%; padding: 12px; border: 2px solid #eee; border-radius: 8px; font-size: 16px; outline: none; transition: 0.3s; }
+        input:focus { border-color: #4a55e6; }
+        button { margin-top: 15px; padding: 12px 30px; background: #4a55e6; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; transition: 0.3s; }
+        button:hover { background: #3a44c0; }
+        
+        .msg { margin-top: 15px; height: 20px; font-weight: bold; font-size: 14px; }
+        .error { color: #e74c3c; }
+        .success { color: #2ecc71; }
+        
+        /* 结果页样式 */
+        .result-card { display: none; }
+        .result-title { font-size: 22px; color: #333; margin-bottom: 15px; }
+        .result-content { color: #555; line-height: 1.6; margin-bottom: 25px; white-space: pre-line; text-align: left; background: #f9f9f9; padding: 15px; border-radius: 8px; }
+        .back-btn { background: transparent; border: 2px solid #ddd; color: #666; padding: 10px 25px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .back-btn:hover { border-color: #4a55e6; color: #4a55e6; background: none; }
+        
+        footer { position: absolute; bottom: 20px; color: #aaa; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <!-- 首页：输入兑换码 -->
+    <div id="homeView" class="container">
+        <h1>Jasred Download</h1>
+        <p class="subtitle">请输入兑换码</p>
+        <input type="text" id="codeInput" placeholder="请输入兑换码..." autocomplete="off">
+        <br>
+        <button onclick="verifyCode()">验证并查看</button>
+        <div id="msgBox" class="msg"></div>
+    </div>
+
+    <!-- 新页面：显示后台输入的文字 -->
+    <div id="resultView" class="container result-card">
+        <div class="result-title" id="resTitle"></div>
+        <div class="result-content" id="resContent"></div>
+        <button class="back-btn" onclick="goBack()">返回首页</button>
+    </div>
+
+    <footer>Jasred2026©</footer>
+
+    <script>
+        // 监听回车键
+        document.getElementById('codeInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') verifyCode();
+        });
+
+        function verifyCode() {
+            const input = document.getElementById('codeInput').value.trim().toUpperCase();
+            const msgBox = document.getElementById('msgBox');
+            
+            // 从 LocalStorage 读取后台创建的兑换码
+            const db = JSON.parse(localStorage.getItem('jasred_db')) || [];
+            const found = db.find(item => item.code === input);
+
+            if (found) {
+                msgBox.className = 'msg success';
+                msgBox.innerText = '验证成功，正在跳转...';
+                
+                // 记录下载日志
+                const logs = JSON.parse(localStorage.getItem('jasred_logs')) || [];
+                logs.unshift({ time: new Date().toLocaleString(), ip: '192.168.x.x', code: input, status: '成功' });
+                localStorage.setItem('jasred_logs', JSON.stringify(logs));
+
+                // 跳转到新页面并显示文字
+                setTimeout(() => {
+                    document.getElementById('homeView').style.display = 'none';
+                    document.getElementById('resTitle').innerText = '🎉 资源解锁: ' + found.code;
+                    document.getElementById('resContent').innerText = found.content;
+                    document.getElementById('resultView').style.display = 'block';
+                    msgBox.innerText = '';
+                }, 500);
+            } else {
+                msgBox.className = 'msg error';
+                msgBox.innerText = input ? '❌ 兑换码无效或不存在' : '⚠️ 请输入兑换码';
+            }
+        }
+
+        function goBack() {
+            document.getElementById('resultView').style.display = 'none';
+            document.getElementById('homeView').style.display = 'block';
+            document.getElementById('codeInput').value = '';
+        }
+    </script>
+</body>
+</html>
